@@ -1,0 +1,16 @@
+- [ ] Checkpoint 1: 规格目录与三份规划文档生成完毕
+  - 验证: `ls /workspace/.trae/specs/freebsd-changelog/` 能列出 `spec.md`、`tasks.md`、`checklist.md`
+- [ ] Checkpoint 2: 工具正常运行,三个 FreeBSD 仓库在 `/workspace/repos/` 下具备有效 `.git` 目录
+  - 验证: `ls -d /workspace/repos/freebsd-{src,doc,ports}/.git` 成功
+- [ ] Checkpoint 3: `/workspace/output/2026-06-09.md` 存在,文件名符合 `YYYY-MM-DD.md` 格式
+  - 验证: `ls /workspace/output/ | grep -E '^\d{4}-\d{2}-\d{2}\.md$'` 至少一条
+- [ ] Checkpoint 4: 输出文件头部包含覆盖时间范围与「东八区」标识(非空窗期)
+  - 验证: `head -20 /workspace/output/2026-06-09.md | grep -E '覆盖时间|东八区|UTC\+8'` 命中
+- [ ] Checkpoint 5: 内容包含「重要合并 / 稳定性与可靠性 / 安全与依赖」中至少一个主题区块,并带仓库标签 `[freebsd-src]` / `[freebsd-doc]` / `[freebsd-ports]`
+  - 验证: `grep -E '^## ' /workspace/output/2026-06-09.md` 与 `grep -E '\[freebsd-(src|doc|ports)\]' /workspace/output/2026-06-09.md`
+- [ ] Checkpoint 6: 存在「需要关注」区块或「过去 24 小时内无重大变更记录。」
+  - 验证: `grep -E '需要关注|过去 24 小时内无重大变更记录' /workspace/output/2026-06-09.md` 命中
+- [ ] Checkpoint 7: 工具不依赖第三方 Python 包,脚本仅用标准库
+  - 验证: 扫描 import 行,仅保留 `os` / `subprocess` / `datetime` / `re` / `pathlib` / `collections` 等标准库
+- [ ] Checkpoint 8: 生成条目总数在 4–8 区间(非空窗期)
+  - 验证: 人工计数或以 `- ' **['` 项目符号行数近似统计
