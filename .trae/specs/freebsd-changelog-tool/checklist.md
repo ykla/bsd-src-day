@@ -1,0 +1,11 @@
+- [ ] Checkpoint 1: 运行脚本 `python3 /workspace/generate_changelog.py` 成功退出（exit code == 0），在断网/异常场景下不产生未捕获异常。
+- [ ] Checkpoint 2: `repos/freebsd-src`、`repos/freebsd-doc`、`repos/freebsd-ports` 三个目录存在，且 HEAD 指向 `origin/main`（或 fallback 的 `origin/master`）。
+- [ ] Checkpoint 3: 脚本打印三仓库 24 小时提交数量，与 `git -C repos/<name> log --since='24 hours ago' --oneline | wc -l` 手工命令结果一致（近似，可能有时区差别但数量级一致）。
+- [ ] Checkpoint 4: `output/YYYY-MM-DD.md` 文件存在，日期为东八区当日日期，UTF-8 编码，大小 > 0。
+- [ ] Checkpoint 5: 非空输出文件中可找到"**覆盖时间范围**：... (东八区)"文字。
+- [ ] Checkpoint 6: 非空输出文件中至少存在一个二级标题（`## 重要合并` 或 `## 稳定性与可靠性` 或 `## 安全与依赖`），并且每节条目 4–8 条。
+- [ ] Checkpoint 7: 每条列表项以 `- **[freebsd-src]**`、`- **[freebsd-doc]**` 或 `- **[freebsd-ports]**` 开头，指明仓库来源。
+- [ ] Checkpoint 8: 若当日有 todo 提交，存在 `## 需要关注` 小节，条目 ≤ 3 条，每条例证明确。
+- [ ] Checkpoint 9: 若 24 小时内无有效提交，文件内容仅包含"过去 24 小时内无重大变更记录。"一行。
+- [ ] Checkpoint 10: 对构造的若干假提交（通过打补丁式测试）验证 trivial 过滤、security/stability/feature 分类、聚合逻辑、上限（≤8 条/节，≤3 条/组）均符合 spec。
+- [ ] Checkpoint 11: 人工审阅最终 Markdown，结构清晰、列表可扫读，无明显乱码或格式错位，总行数 ≤ 200。
