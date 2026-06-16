@@ -114,6 +114,33 @@ def get_commit_files(repo_dir, commit_hash):
     return [f for f in stdout.strip().split("\n") if f]
 
 
+PORTS_FEATURE_KW = [
+    "chromium", "firefox", "llvm", "clang", "gcc", "mesa",
+    "kernel", "kodi", "waterfox", "iridium", "hugo",
+    "openvoxdb", "clickhouse", "rust", "postgresql",
+]
+
+
+def _ports_is_routine_update(message, files):
+    lower = message.lower()
+    # 单纯 "Update to X.Y.Z / bump version" 形式的端口升级视为常规项
+    if re.search(r"^(update|bump)\b.*\b(to|version|revision)\b", lower):
+        # 但关键包（含大量用户/有大量依赖）保留
+        for kw in PORTS_FEATURE_KW:
+            if kw in lower:
+                return False
+        return True
+    if re.search(r"^\s*update\s+(to|version)\b", lower):
+        for kw in PORTS_FEATURE_KW:
+            if kw in lower:
+                return False
+        return True
+    # 大量 small ports 单文件 patch 也视为常规
+    if len(files) <= 2 and all("/" in f and f.endswith(("/Makefile", "/distinfo")) for f in files):
+        return True
+    return False
+
+
 def is_trivial(commit, repo_name):
     message = commit["message"]
     for pat in TRIVIAL_PATTERNS:
@@ -128,9 +155,16 @@ def is_trivial(commit, repo_name):
         "mark broken",
         "mark deprecated",
         "chase rename",
+        "remove expired port",
     ]
     for ind in trivial_indicators:
         if ind in lower_msg:
+            return True
+
+    # ports 仓库：对大多数小版本端口升级降为 trivial，仅保留关键项与修复类
+    if repo_name == "freebsd-ports":
+        files = commit.get("files", [])
+        if _ports_is_routine_update(message, files):
             return True
 
     return False
@@ -178,6 +212,20 @@ def is_significant(commit, repo_name):
         re.compile(r"^(Makefile|CMakeLists\.txt|meson\.build|Cargo\.toml)$"),
         re.compile(r"^(configure|config\.\w+)$"),
     ]
+
+    # src 仓库更严格：需要涉及内核/系统代码才显著
+    if repo_name == "freebsd-src":
+        if len(files) < 3:
+            return False
+        src_hit = sum(1 for f in files if f.startswith("sys/"))
+        if src_hit < 1 and commit["category"] != "security":
+            return False
+        return True
+
+    # doc 仓库：只保留重大/多文件改动
+    if repo_name == "freebsd-doc":
+        return len(files) >= 3 or "release" in message or "errata" in message
+
     for f in files:
         for pat in significant_file_patterns:
             if pat.search(f):
@@ -291,7 +339,7 @@ def generate_changelog():
 
         sections_written = 0
         max_sections = 4
-        max_items_per_section = 5
+        max_groups_per_section = 3
 
         def write_section(title, commits_list, icon=""):
             nonlocal sections_written
@@ -299,11 +347,18 @@ def generate_changelog():
                 return
             content_block = f"## {title}\n\n"
             groups = group_related(commits_list)
-            for group in groups:
-                for commit in group[:3]:
-                    content_block += f"- **[{commit['repo']}]** {generate_summary(commit, commit['repo'])} — *{commit['author']}*\n"
-                if len(group) > 3:
-                    content_block += f"  - _...及其他 {len(group) - 3} 项相关变更_\n"
+            # 按组大小排序，保留规模最大的几组
+            groups.sort(key=lambda g: len(g), reverse=True)
+            kept_groups = groups[:max_groups_per_section]
+            for group in kept_groups:
+                head = group[0]
+                content_block += f"- **[{head['repo']}]** {generate_summary(head, head['repo'])} — *{head['author']}*\n"
+                if len(group) > 1:
+                    extra = group[1:min(len(group), 4)]
+                    for commit in extra:
+                        content_block += f"  - **[{commit['repo']}]** {generate_summary(commit, commit['repo'])} — *{commit['author']}*\n"
+                    if len(group) > len(extra) + 1:
+                        content_block += f"  - _...及其他 {len(group) - len(extra) - 1} 项相关变更_\n"
             content_block += "\n"
             sections_written += 1
             return content_block
@@ -324,11 +379,36 @@ def generate_changelog():
         if other_commits and sections_written < max_sections:
             result += write_section("其他值得关注的变更", other_commits) or ""
 
+        result += "## 需要关注\n\n"
         if todo_commits:
-            result += "## 需要关注\n\n"
             for commit in todo_commits[:3]:
                 result += f"- **[{commit['repo']}]** {commit['message']} — 包含 TODO/FIXME，建议后续跟进\n"
-            result += "\n"
+        else:
+            # 从其他类别中挑选最需关注的 1–2 条（优先 stability/security 分类中含 panic/crash/overflow 的）
+            picks = []
+            for cat_key in ("stability", "security"):
+                for c in significant:
+                    if c["category"] != cat_key:
+                        continue
+                    if any(pat.search(c["message"]) for pat in (
+                        re.compile(r"\b(panic|crash|deadlock|race|overflow|cve|vulnerability|advisory)\b", re.I),
+                    )):
+                        picks.append(c)
+                        if len(picks) >= 2:
+                            break
+                if len(picks) >= 2:
+                    break
+            if picks:
+                seen = set()
+                for commit in picks:
+                    sig = commit["repo"] + "|" + commit["message"][:40]
+                    if sig in seen:
+                        continue
+                    seen.add(sig)
+                    result += f"- **[{commit['repo']}]** {generate_summary(commit, commit['repo'])} — *{commit['author']}*\n"
+            else:
+                result += "- 本时段无额外需跟进事项。\n"
+        result += "\n"
 
         content = result
 
