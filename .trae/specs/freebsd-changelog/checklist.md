@@ -1,0 +1,16 @@
+- [ ] Checkpoint 1: 仓库同步容错 — 对任意一个仓库的 git 失败，脚本应打印警告并继续处理其他仓库，最终仍能写出 Markdown 文件。
+- [ ] Checkpoint 2: 默认分支探测 — `freebsd-src`/`freebsd-doc`/`freebsd-ports` 三仓库无论使用 `main` 还是 `master`，脚本均可正确 reset 到最新主干。
+- [ ] Checkpoint 3: 浅克隆/增量 fetch — 在无网络故障的前提下，第二次及以后的运行不做重新 clone，仅执行 fetch + reset。
+- [ ] Checkpoint 4: 时区与时窗 — 输出文件的覆盖范围以「东八区」标注；文件名与标题中的日期与运行当日的东八区日期一致。
+- [ ] Checkpoint 5: 提交内容抽取 — 脚本能够可靠地拉取 sha、作者、时间、subject、body、文件列表，不因异常字符崩溃。
+- [ ] Checkpoint 6: 分类优先级 — security > stability > feature > dependency > todo > other 的规则在构造的测试用例上全部命中正确类别。
+- [ ] Checkpoint 7: 琐碎过滤 — 典型的「fix typo」「remove whitespace」「bump port revision」「update pkg-plist」等不会出现在最终摘要中。
+- [ ] Checkpoint 8: 主题归纳与合并 — 同仓库、同主题的多条提交被合并展示；超过 3 条时有「及其他 N 项相关变更」的提示。
+- [ ] Checkpoint 9: 关键变更数量 — 最终展示的关键变更总条数在 4–8 条区间（素材不足时可低于 4，但应如实反映）。
+- [ ] Checkpoint 10: 「需要关注」段落 — 若窗口内存在包含 TODO/FIXME/XXX/HACK/WORKAROUND/incomplete 等标记的提交，应在该段落列出 1–3 条。
+- [ ] Checkpoint 11: 空输出行为 — 构造一个无有效提交的窗口（或将 since 设为未来），文件内容仅为「过去 24 小时内无重大变更记录。\n」。
+- [ ] Checkpoint 12: 输出文件命名与编码 — 文件名形如 `output/YYYY-MM-DD.md`，且以 UTF-8 编码保存；可被常见 Markdown 查看器正确打开。
+- [ ] Checkpoint 13: 运行进度与统计 — stdout 至少打印：每仓库提交数、分类计数、过滤后有效提交数、最终输出文件路径。
+- [ ] Checkpoint 14: 无第三方依赖 — 脚本仅使用 Python 3 标准库；运行前无需 pip install。
+- [ ] Checkpoint 15: 环境自检 — git 不可用时脚本给出明确错误信息并以非零退出码结束。
+- [ ] Checkpoint 16: 冒烟测试通过 — 在真实网络环境完整执行一次后，输出文件存在且内容结构符合 PRD（标题/时间范围/至少一个主题段落）。
