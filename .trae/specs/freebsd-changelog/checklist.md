@@ -1,0 +1,12 @@
+- [ ] Checkpoint 1: 三个 FreeBSD 仓库目录存在且 HEAD 指向远端默认分支；如不可达脚本以非零退出码终止。
+- [ ] Checkpoint 2: `init_repos`/`run_cmd` 无裸 except；所有 git 失败均打印清晰错误到 stderr。
+- [ ] Checkpoint 3: 支持 `FREEBSD_CHANGELOG_REPOS_DIR` 与 `FREEBSD_CHANGELOG_OUTPUT_DIR` 环境变量覆盖路径。
+- [ ] Checkpoint 4: `git log --since` 所使用的 since 时间字符串带 `+0800` 时区偏移。
+- [ ] Checkpoint 5: 输出 Markdown 顶部「覆盖时间范围」字样存在且含 `(东八区)`。
+- [ ] Checkpoint 6: 对含 `CVE-2025-1234` 的标题返回 `security`；对 "fix spelling..." 返回 trivial True。
+- [ ] Checkpoint 7: 未命中关键词但改动 `sys/kern/*.c` 的提交被判 significant；仅改动 ports `Makefile+distinfo` 的常规提交不被判 significant。
+- [ ] Checkpoint 8: `python3 -m unittest discover -s tests` 通过（无外网依赖）。
+- [ ] Checkpoint 9: 生成的 `output/YYYY-MM-DD.md` 中条目总数 ≤ 8，单行 ≤ 160 字符。
+- [ ] Checkpoint 10: 无有效提交时文件内容精确为 `过去 24 小时内无重大变更记录。\n`。
+- [ ] Checkpoint 11: 「需要关注」小节若存在，条目数 ≤ 3 且每条均引用到具体 commit 信息。
+- [ ] Checkpoint 12: 端到端运行一次成功，文件可扫读且无明显误分类条目（人工审阅）。
