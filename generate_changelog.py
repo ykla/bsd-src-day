@@ -136,6 +136,13 @@ def is_trivial(commit, repo_name):
     return False
 
 
+RISK_PATTERNS = [
+    re.compile(r"\b(untested|missing\s+test|no\s+test|test\s+not\s+added)\b", re.I),
+    re.compile(r"\b(release\s+risk|breaking\s+change|api\s+change|incompatible)\b", re.I),
+    re.compile(r"\b(experimental|alpha|beta|unstable)\b", re.I),
+]
+
+
 def classify_commit(commit, repo_name):
     message = commit["message"]
     body = commit.get("body", "")
@@ -159,7 +166,7 @@ def classify_commit(commit, repo_name):
                 if pat.search(full_text):
                     return cat
 
-    for pat in TODO_PATTERNS:
+    for pat in TODO_PATTERNS + RISK_PATTERNS:
         if pat.search(full_text):
             return "todo"
 
@@ -167,7 +174,7 @@ def classify_commit(commit, repo_name):
 
 
 def is_significant(commit, repo_name):
-    if commit["category"] in ("security", "stability", "feature"):
+    if commit["category"] in ("security", "stability", "feature", "todo"):
         return True
 
     message = commit["message"].lower()
@@ -289,46 +296,88 @@ def generate_changelog():
         dependency_commits = [c for c in significant if c["category"] == "dependency"]
         todo_commits = [c for c in significant if c["category"] == "todo"]
 
-        sections_written = 0
-        max_sections = 4
-        max_items_per_section = 5
+        total_items = 0
+        max_total_items = 8
 
-        def write_section(title, commits_list, icon=""):
-            nonlocal sections_written
-            if not commits_list or sections_written >= max_sections:
-                return
+        def write_section(title, commits_list, max_items=None):
+            nonlocal total_items
+            if not commits_list or total_items >= max_total_items:
+                return ""
+            if max_items is None:
+                max_items = max_total_items - total_items
             content_block = f"## {title}\n\n"
             groups = group_related(commits_list)
+            items_written = 0
             for group in groups:
+                if items_written >= max_items:
+                    break
                 for commit in group[:3]:
+                    if items_written >= max_items:
+                        break
                     content_block += f"- **[{commit['repo']}]** {generate_summary(commit, commit['repo'])} — *{commit['author']}*\n"
-                if len(group) > 3:
-                    content_block += f"  - _...及其他 {len(group) - 3} 项相关变更_\n"
+                    items_written += 1
+                    total_items += 1
+                if len(group) > 3 and items_written < max_items:
+                    extra = min(len(group) - 3, max_items - items_written)
+                    content_block += f"  - _...及其他 {extra} 项相关变更_\n"
+                    items_written += 1
+                    total_items += 1
             content_block += "\n"
-            sections_written += 1
             return content_block
 
         result = content
 
         if feature_commits:
-            result += write_section("重要合并", feature_commits) or ""
+            result += write_section("重要合并", feature_commits, max_items=3)
 
         if stability_commits:
-            result += write_section("稳定性与可靠性", stability_commits) or ""
+            result += write_section("稳定性与可靠性", stability_commits, max_items=3)
 
         if security_commits or dependency_commits:
             combined = security_commits + dependency_commits
-            result += write_section("安全与依赖", combined) or ""
-
-        other_commits = [c for c in significant if c["category"] == "other"]
-        if other_commits and sections_written < max_sections:
-            result += write_section("其他值得关注的变更", other_commits) or ""
+            result += write_section("安全与依赖", combined, max_items=3)
 
         if todo_commits:
             result += "## 需要关注\n\n"
-            for commit in todo_commits[:3]:
-                result += f"- **[{commit['repo']}]** {commit['message']} — 包含 TODO/FIXME，建议后续跟进\n"
+            risk_count = 0
+            for commit in todo_commits:
+                if risk_count >= 3:
+                    break
+                risk_tags = []
+                for pat in TODO_PATTERNS:
+                    if pat.search(commit["message"] + "\n" + commit.get("body", "")):
+                        risk_tags.append("TODO/FIXME")
+                        break
+                for pat in RISK_PATTERNS:
+                    if pat.search(commit["message"] + "\n" + commit.get("body", "")):
+                        if "untested" in pat.pattern.lower() or "missing test" in pat.pattern.lower():
+                            risk_tags.append("缺少测试")
+                        elif "release risk" in pat.pattern.lower() or "breaking" in pat.pattern.lower():
+                            risk_tags.append("发布风险")
+                        elif "experimental" in pat.pattern.lower() or "alpha" in pat.pattern.lower():
+                            risk_tags.append("实验性代码")
+                tag_str = "、".join(set(risk_tags)) if risk_tags else "存在风险"
+                result += f"- **[{commit['repo']}]** {commit['message']} — {tag_str}\n"
+                risk_count += 1
             result += "\n"
+        else:
+            potential_risks = []
+            for c in significant:
+                files = c.get("files", [])
+                if len(files) > 10:
+                    potential_risks.append((c, "大型变更，建议回归测试"))
+                if "sys/" in "/".join(files) and c["category"] == "feature":
+                    potential_risks.append((c, "内核新功能，需关注稳定性"))
+                if c["message"].lower().startswith("revert"):
+                    potential_risks.append((c, "已回滚变更，需关注根本原因"))
+                if len(potential_risks) >= 3:
+                    break
+            
+            if potential_risks:
+                result += "## 需要关注\n\n"
+                for commit, reason in potential_risks:
+                    result += f"- **[{commit['repo']}]** {commit['message']} — {reason}\n"
+                result += "\n"
 
         content = result
 
