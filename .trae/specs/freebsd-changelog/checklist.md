@@ -1,0 +1,20 @@
+- [x] Checkpoint 1: 三个目标仓库（freebsd-src、freebsd-doc、freebsd-ports）已正确克隆到 repos 目录
+- [x] Checkpoint 2: 每个仓库目录包含有效的 .git 子目录
+- [x] Checkpoint 3: 脚本输出显示正确的时间范围（东八区，过去 24 小时）
+- [x] Checkpoint 4: 返回的提交时间戳均在指定的 24 小时范围内
+- [x] Checkpoint 5: 琐碎变更（拼写修正、空白符清理等）被正确过滤排除
+- [x] Checkpoint 6: freebsd-ports 中的常规端口更新（bump port revision 等）被标记为琐碎
+- [x] Checkpoint 7: 安全相关提交（security、CVE-* 等）被正确分类到 security 类别
+- [x] Checkpoint 8: 稳定性相关提交（fix bug、crash、panic 等）被正确分类到 stability 类别
+- [x] Checkpoint 9: 特性相关提交（new feature、add support 等）被正确分类到 feature 类别
+- [x] Checkpoint 10: 依赖相关提交被正确分类到 dependency 类别
+- [x] Checkpoint 11: 分类优先级正确（安全 > 稳定性 > 特性 > 依赖）
+- [x] Checkpoint 12: 主题相关的提交被归纳到同一组
+- [x] Checkpoint 13: 生成的 Markdown 报告包含日期范围和时区信息
+- [x] Checkpoint 14: 报告文件名为 `年-月-日.md` 格式，保存在 output 目录
+- [x] Checkpoint 15: 报告按主题组织，结构清晰易于扫读
+- [x] Checkpoint 16: 报告包含「需要关注」部分（如有待跟进事项）
+- [x] Checkpoint 17: 无重大变更时输出正确的提示信息
+- [x] Checkpoint 18: 脚本无错误退出，返回码为 0
+- [x] Checkpoint 19: 生成的报告总计关键变更不超过 8 条
+- [x] Checkpoint 20: 报告内容基于提交的具体证据，无推测性陈述
