@@ -1,0 +1,10 @@
+- [x] Checkpoint 1: 验证仓库能成功克隆或更新
+- [x] Checkpoint 2: 验证提交获取时间范围正确（过去 24 小时，东八区）
+- [x] Checkpoint 3: 验证琐碎变更被正确过滤
+- [x] Checkpoint 4: 验证提交分类准确（安全、稳定性、功能、依赖）
+- [x] Checkpoint 5: 验证相关变更被正确归纳为主题
+- [x] Checkpoint 6: 验证输出文件命名正确（年-月-日.md）
+- [x] Checkpoint 7: 验证输出格式符合要求（日期范围、主题组织、需要关注部分）
+- [x] Checkpoint 8: 验证无有意义变更时输出正确提示信息
+- [x] Checkpoint 9: 验证工具运行时间不超过 5 分钟
+- [x] Checkpoint 10: 验证错误处理和日志记录功能正常
