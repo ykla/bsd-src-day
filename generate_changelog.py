@@ -33,13 +33,15 @@ STABILITY_PATTERNS = [
     re.compile(r"\b(fix|repair|correct|resolve)\b.*\b(bug|crash|panic|deadlock|race|hang|leak|corrupt|regression|assert|fault|failure|broken)\b", re.I),
     re.compile(r"\b(bug|crash|panic|deadlock|race\s*condition|memory\s*leak|corruption|regression|assertion|kernel\s*panic)\b", re.I),
     re.compile(r"\b(workaround|hotfix|revert)\b", re.I),
+    re.compile(r"\bFix\b.*:", re.I),
 ]
 
 FEATURE_PATTERNS = [
     re.compile(r"\b(add|introduce|implement|new|support|enable)\b.*\b(feature|support|capability|functionality|driver|sysctl|ioctl|command|option)\b", re.I),
     re.compile(r"\b(merge|import)\b.*\b(from|contrib|vendor)\b", re.I),
-    re.compile(r"\b(update|upgrade)\b.*\b(to|version)\b.*\d+\.\d+", re.I),
-    re.compile(r"\b(new|add)\s+(device|driver|arch|platform|syscall)\b", re.I),
+    re.compile(r"\b(new|add)\s+(device|driver|arch|platform|syscall|module|service|interface)\b", re.I),
+    re.compile(r"\b(update|upgrade)\b.*\b(to|version)\b.*\d+\.\d+.*major", re.I),
+    re.compile(r"\bmajor\s+upgrade", re.I),
 ]
 
 DEPENDENCY_PATTERNS = [
@@ -222,22 +224,36 @@ def group_related(commits):
         used.add(i)
 
         msg1 = c1["message"].lower()
+        files1 = c1.get("files", [])
+        dirs1 = set(f.split("/")[0] for f in files1 if "/" in f)
+
         for j, c2 in enumerate(commits):
             if j in used:
                 continue
             if c2["repo"] != c1["repo"]:
                 continue
             msg2 = c2["message"].lower()
-            words1 = set(re.findall(r"\w{4,}", msg1))
-            words2 = set(re.findall(r"\w{4,}", msg2))
-            common = words1 & words2
-            if len(common) >= 2:
+            files2 = c2.get("files", [])
+            dirs2 = set(f.split("/")[0] for f in files2 if "/" in f)
+
+            words1 = set(re.findall(r"\w{3,}", msg1))
+            words2 = set(re.findall(r"\w{3,}", msg2))
+            common_words = words1 & words2
+
+            common_dirs = dirs1 & dirs2
+
+            has_common_words = len(common_words) >= 3
+            has_common_dirs = len(common_dirs) >= 1
+            has_similar_prefix = msg1[:25] == msg2[:25]
+
+            if has_common_words or has_common_dirs or has_similar_prefix:
                 group.append(c2)
                 used.add(j)
 
         groups.append(group)
 
-    return groups
+    sorted_groups = sorted(groups, key=lambda g: len(g), reverse=True)
+    return sorted_groups
 
 
 def generate_changelog():
@@ -281,6 +297,7 @@ def generate_changelog():
         content = "过去 24 小时内无重大变更记录。\n"
     else:
         content = f"# FreeBSD 变更日志 - {now.strftime('%Y-%m-%d')}\n\n"
+
         content += f"**覆盖时间范围**：{since_date.strftime('%Y-%m-%d %H:%M')} 至 {now.strftime('%Y-%m-%d %H:%M')} (东八区)\n\n"
 
         security_commits = [c for c in significant if c["category"] == "security"]
@@ -289,45 +306,93 @@ def generate_changelog():
         dependency_commits = [c for c in significant if c["category"] == "dependency"]
         todo_commits = [c for c in significant if c["category"] == "todo"]
 
-        sections_written = 0
-        max_sections = 4
-        max_items_per_section = 5
-
-        def write_section(title, commits_list, icon=""):
-            nonlocal sections_written
-            if not commits_list or sections_written >= max_sections:
-                return
-            content_block = f"## {title}\n\n"
-            groups = group_related(commits_list)
-            for group in groups:
-                for commit in group[:3]:
-                    content_block += f"- **[{commit['repo']}]** {generate_summary(commit, commit['repo'])} — *{commit['author']}*\n"
-                if len(group) > 3:
-                    content_block += f"  - _...及其他 {len(group) - 3} 项相关变更_\n"
-            content_block += "\n"
-            sections_written += 1
-            return content_block
-
-        result = content
+        sections = []
 
         if feature_commits:
-            result += write_section("重要合并", feature_commits) or ""
+            groups = group_related(feature_commits)
+            section_content = f"## 重要合并\n\n"
+            for group in groups[:3]:
+                section_content += f"- **[{group[0]['repo']}]** {generate_summary(group[0], group[0]['repo'])} — *{group[0]['author']}*\n"
+                if len(group) > 1:
+                    section_content += f"  - _...及其他 {len(group) - 1} 项相关变更_\n"
+            sections.append(section_content)
 
         if stability_commits:
-            result += write_section("稳定性与可靠性", stability_commits) or ""
+            groups = group_related(stability_commits)
+            section_content = f"## 稳定性与可靠性\n\n"
+            for group in groups[:2]:
+                section_content += f"- **[{group[0]['repo']}]** {generate_summary(group[0], group[0]['repo'])} — *{group[0]['author']}*\n"
+                if len(group) > 1:
+                    section_content += f"  - _...及其他 {len(group) - 1} 项相关变更_\n"
+            sections.append(section_content)
 
         if security_commits or dependency_commits:
             combined = security_commits + dependency_commits
-            result += write_section("安全与依赖", combined) or ""
+            groups = group_related(combined)
+            section_content = f"## 安全与依赖\n\n"
+            for group in groups[:2]:
+                section_content += f"- **[{group[0]['repo']}]** {generate_summary(group[0], group[0]['repo'])} — *{group[0]['author']}*\n"
+                if len(group) > 1:
+                    section_content += f"  - _...及其他 {len(group) - 1} 项相关变更_\n"
+            sections.append(section_content)
 
-        other_commits = [c for c in significant if c["category"] == "other"]
-        if other_commits and sections_written < max_sections:
-            result += write_section("其他值得关注的变更", other_commits) or ""
 
+
+        result = content
+        total_items = 0
+        max_total_items = 8
+
+        for section in sections:
+            lines = section.strip().split('\n')
+            items_in_section = sum(1 for l in lines if l.startswith('- **['))
+            if total_items + items_in_section <= max_total_items:
+                result += section + "\n"
+                total_items += items_in_section
+            else:
+                remaining = max_total_items - total_items
+                if remaining > 0:
+                    filtered_lines = []
+                    item_count = 0
+                    for l in lines:
+                        if l.startswith('- **['):
+                            if item_count < remaining:
+                                filtered_lines.append(l)
+                                item_count += 1
+                            else:
+                                break
+                        elif l.startswith('  - _') and item_count > 0:
+                            filtered_lines.append(l)
+                        elif l.startswith('##'):
+                            filtered_lines.append(l)
+                    result += '\n'.join(filtered_lines) + "\n\n"
+                break
+
+        follow_up_items = []
         if todo_commits:
+            for commit in todo_commits[:2]:
+                follow_up_items.append(f"- **[{commit['repo']}]** {commit['message'][:80]} — 包含 TODO/FIXME，建议后续跟进")
+
+        for cat in ["security", "stability"]:
+            category_items = [c for c in significant if c["category"] == cat]
+            for commit in category_items[:2]:
+                if len(follow_up_items) >= 3:
+                    break
+                if "fix" in commit["message"].lower() or "repair" in commit["message"].lower():
+                    follow_up_items.append(f"- **[{commit['repo']}]** {commit['message'][:80]} — 涉及关键区域修复，建议验证回归")
+            if len(follow_up_items) >= 3:
+                break
+
+        if len(follow_up_items) < 3:
+            for commit in significant:
+                if len(follow_up_items) >= 3:
+                    break
+                if commit["repo"] == "freebsd-src" and len(commit.get("files", [])) > 10:
+                    follow_up_items.append(f"- **[{commit['repo']}]** {commit['message'][:80]} — 大规模变更，建议关注发布风险")
+
+        if follow_up_items:
             result += "## 需要关注\n\n"
-            for commit in todo_commits[:3]:
-                result += f"- **[{commit['repo']}]** {commit['message']} — 包含 TODO/FIXME，建议后续跟进\n"
+            for item in follow_up_items[:3]:
+                result += item + "\n"
             result += "\n"
 
         content = result
